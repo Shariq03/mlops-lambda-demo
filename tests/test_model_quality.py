@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-MIN_ACCURACY = 0.90
+MIN_ACCURACY = 0.99
 
 
 def test_model_meets_accuracy_gate(model_dir: Path) -> None:
