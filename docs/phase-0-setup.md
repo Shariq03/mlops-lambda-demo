@@ -29,7 +29,9 @@ docker ps          # fails if Docker Desktop is not running
 ### 2. Create and secure the AWS account
 
 - [ ] Sign up and choose the **Free plan** (credit-based: $100 credits, 6 months, no charges beyond credits).
-- [ ] Pick one region and keep it for the whole project: `us-east-1`.
+- [ ] Pick one region and keep it for the whole project: **`ap-southeast-2` (Sydney)**.
+      This account's organization policy denies some actions elsewhere (S3 bucket creation in
+      `us-east-1` was refused), and the console defaults to Sydney. See `phase-3-terraform.md`.
 - [ ] Enable **MFA on the root user** (account menu, Security credentials, Assign MFA device).
 - [ ] Do **not** create access keys for root. If you did, delete them.
 - [ ] Do **not** upgrade the account just to get IAM Identity Center. Upgrading ends the Free plan's
@@ -56,7 +58,7 @@ Then, signed in as `shariq` (top-right of the console must show the user, not "R
 
 ```powershell
 aws configure --profile mlops
-# Access key ID, Secret access key, region: us-east-1, output: json
+# Access key ID, Secret access key, region: ap-southeast-2, output: json
 
 aws sts get-caller-identity --profile mlops
 ```

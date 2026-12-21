@@ -125,7 +125,7 @@ docker rm -f iris-test
 |---|---|---|
 | Docker (Lambda emulator) | `localhost:9000/2015-03-31/functions/function/invocations` | POST a Function URL event |
 | Plain server | `localhost:8000/health` | Normal HTTP request |
-| AWS (Phase 4) | `https://<id>.lambda-url.us-east-1.on.aws/health` | Normal HTTP request |
+| AWS (Phase 4) | `https://<id>.lambda-url.ap-southeast-2.on.aws/health` | Normal HTTP request |
 
 Plain server (no Docker, no Lambda), with docs UI at `http://localhost:8000/docs`:
 
