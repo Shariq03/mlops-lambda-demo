@@ -48,6 +48,24 @@ jobs:
           path: models/
           if-no-files-found: error
 
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+      - name: Validate every stack
+        run: |
+          for dir in infra/bootstrap infra/shared infra/envs/dev; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
   docker:
     needs: [lint, test]
     runs-on: ubuntu-latest
