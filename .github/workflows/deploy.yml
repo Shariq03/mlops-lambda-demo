@@ -1,0 +1,105 @@
+name: Deploy
+
+# Runs only after code is on main (never for pull requests), so PR code can't reach the secrets.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one halfway through an apply.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPOSITORY: mlops-iris
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # ECR tags are immutable, so re-running a deploy for the same commit must not rebuild.
+      - name: Check whether this commit already has an image
+        id: exists
+        run: |
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+               --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.exists.outputs.exists == 'false'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Train model
+        if: steps.exists.outputs.exists == 'false'
+        run: |
+          pip install -r requirements.lock
+          python -m training.train --version "$GITHUB_SHA"
+
+      - name: Build and push image
+        if: steps.exists.outputs.exists == 'false'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          docker build --provenance=false --sbom=false -t "$IMAGE" .
+          docker push "$IMAGE"
+
+  deploy-dev:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform -chdir=infra/envs/dev init -input=false
+
+      - name: Terraform apply
+        run: terraform -chdir=infra/envs/dev apply -auto-approve -input=false -var image_tag="$GITHUB_SHA"
+
+      # Proves the new version is live, not just that Terraform finished.
+      - name: Smoke test
+        run: |
+          url=$(terraform -chdir=infra/envs/dev output -raw function_url)
+          url=${url%/}
+
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 60 "$url/health"
+          echo
+
+          resp=$(curl -fsS --max-time 60 -X POST "$url/predict" \
+            -H 'content-type: application/json' \
+            -d '{"sepal_length":5.1,"sepal_width":3.5,"petal_length":1.4,"petal_width":0.2}')
+          echo "$resp"
+
+          test "$(echo "$resp" | jq -r .prediction)" = "setosa"
+          test "$(echo "$resp" | jq -r .model_version)" = "$GITHUB_SHA"
