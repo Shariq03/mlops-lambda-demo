@@ -35,6 +35,13 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
   region     = "ap-southeast-2"
   state_arn  = "arn:aws:s3:::shariq03-mlops-tfstate"
+
+  # GitHub's OIDC `sub` claim embeds the immutable numeric IDs of the owner and the repo,
+  # e.g. repo:Shariq03@24293514/mlops-lambda-demo@1504556887:ref:refs/heads/main
+  # Matching IDs (not just names) also stops someone who later registers a renamed or deleted
+  # repo name from impersonating this one. Look the IDs up with:
+  #   gh api repos/Shariq03/mlops-lambda-demo --jq '.id, .owner.id'
+  github_subject = "repo:Shariq03@24293514/mlops-lambda-demo@1504556887"
 }
 
 # Exactly what the deploy pipeline needs: push images, and run `terraform apply` for the
@@ -195,7 +202,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:Shariq03/mlops-lambda-demo:ref:refs/heads/main"]
+      values   = ["${local.github_subject}:ref:refs/heads/main"]
     }
   }
 }
