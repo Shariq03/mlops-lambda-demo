@@ -3,11 +3,14 @@ name: Deploy
 # Runs only after code is on main (never for pull requests), so PR code can't reach the secrets.
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feat/cd-oidc # TEMP: proves the trust policy refuses non-main refs; remove before merging
   workflow_dispatch:
 
 permissions:
   contents: read
+  id-token: write # lets the job request GitHub's OIDC token
 
 # Never run two deploys at once, and never cancel one halfway through an apply.
 concurrency:
@@ -26,8 +29,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - id: ecr
@@ -72,8 +74,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - uses: hashicorp/setup-terraform@v3

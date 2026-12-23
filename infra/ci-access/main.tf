@@ -166,6 +166,55 @@ resource "aws_iam_user_policy_attachment" "github_deployer" {
   policy_arn = aws_iam_policy.deploy.arn
 }
 
+# --- Keyless CI identity via OIDC (Phase 4, step 2) ------------------------------------
+# GitHub signs a short-lived token for every workflow run. AWS verifies the signature against
+# GitHub's public keys, checks the claims against the trust policy below, and hands back
+# credentials that expire in an hour. Nothing secret is stored anywhere.
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_policy_document" "github_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    # The important line: only workflows of this repo, running on main, may assume the role.
+    # A fork, another repo, or a feature branch gets a token with a different `sub` and is refused.
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:Shariq03/mlops-lambda-demo:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_deploy" {
+  name                 = "github-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_trust.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "github_deploy" {
+  role       = aws_iam_role.github_deploy.name
+  policy_arn = aws_iam_policy.deploy.arn
+}
+
+output "github_deploy_role_arn" {
+  value = aws_iam_role.github_deploy.arn
+}
+
 output "deploy_policy_arn" {
   value = aws_iam_policy.deploy.arn
 }
