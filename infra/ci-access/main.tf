@@ -161,19 +161,10 @@ resource "aws_iam_policy" "deploy" {
   policy = data.aws_iam_policy_document.deploy.json
 }
 
-# --- Key-based CI identity (Phase 4, step 1) -------------------------------------------
-# A long-lived user whose access key is stored in GitHub secrets. Replaced by an OIDC role
-# in step 2, after which this user and its key are deleted.
-resource "aws_iam_user" "github_deployer" {
-  name = "github-deployer"
-}
+# (Phase 4 first used a long-lived `github-deployer` IAM user with an access key stored in
+# GitHub secrets. It was replaced by the OIDC role below and deleted. See docs/phase-4-cd.md.)
 
-resource "aws_iam_user_policy_attachment" "github_deployer" {
-  user       = aws_iam_user.github_deployer.name
-  policy_arn = aws_iam_policy.deploy.arn
-}
-
-# --- Keyless CI identity via OIDC (Phase 4, step 2) ------------------------------------
+# --- Keyless CI identity via OIDC ------------------------------------------------------
 # GitHub signs a short-lived token for every workflow run. AWS verifies the signature against
 # GitHub's public keys, checks the claims against the trust policy below, and hands back
 # credentials that expire in an hour. Nothing secret is stored anywhere.
@@ -224,8 +215,4 @@ output "github_deploy_role_arn" {
 
 output "deploy_policy_arn" {
   value = aws_iam_policy.deploy.arn
-}
-
-output "deployer_user" {
-  value = aws_iam_user.github_deployer.name
 }
