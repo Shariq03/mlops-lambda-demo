@@ -59,7 +59,7 @@ jobs:
         run: terraform fmt -check -recursive infra
       - name: Validate every stack
         run: |
-          for dir in infra/bootstrap infra/shared infra/envs/dev; do
+          for dir in infra/bootstrap infra/shared infra/ci-access infra/envs/dev; do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate
