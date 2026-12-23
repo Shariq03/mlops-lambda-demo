@@ -3,9 +3,7 @@ name: Deploy
 # Runs only after code is on main (never for pull requests), so PR code can't reach the secrets.
 on:
   push:
-    branches:
-      - main
-      - feat/cd-access-keys # TEMP: remove before merging
+    branches: [main]
   workflow_dispatch:
 
 permissions:
